@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audit Visit System</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        :root {
+            --primary: #1e3a8a; --primary-hover: #1e40af; --accent: #10b981; --accent-hover: #059669;
+            --danger: #ef4444; --danger-hover: #dc2626; --google: #4285F4; --wa: #25D366;
+            --bg: #f3f4f6; --card: #ffffff; --text-main: #1f2937; --text-muted: #6b7280;
+        }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); margin: 0; color: var(--text-main); }
+        .hdr { background: linear-gradient(135deg, #1e3a8a, #3b82f6); color: white; padding: 16px 20px; display: flex; align-items: center; justify-content: center; gap: 10px; position: sticky; top: 0; z-index: 1000; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+        .hdr h1 { margin: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: 0.5px; }
+        .hdr svg { width: 24px; height: 24px; }
+        .wrap { max-width: 600px; margin: auto; padding: 20px 15px; }
+        .card { background: var(--card); border-radius: 16px; padding: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06); margin-bottom: 20px; }
+        #map { height: 320px; border-radius: 12px; z-index: 1; border: 1px solid #e5e7eb; }
+        b.form-title { display: block; font-size: 1.1rem; color: var(--primary); margin-bottom: 15px; border-bottom: 2px solid #f3f4f6; padding-bottom: 10px; }
+        input { width: 100%; padding: 12px 14px; border: 1px solid #d1d5db; border-radius: 8px; box-sizing: border-box; margin-top: 5px; margin-bottom: 15px; font-family: inherit; font-size: 0.95rem; background: #f9fafb; }
+        input:focus { border-color: #3b82f6; outline: none; box-shadow: 0 0 0 3px rgba(59,130,246,0.1); background: #fff; }
+        button { width: 100%; padding: 12px 16px; border: none; border-radius: 8px; font-weight: 600; color: #fff; cursor: pointer; font-family: inherit; font-size: 0.95rem; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        button:active { transform: scale(0.98); }
+        .btn-p { background: var(--primary); margin-top: 10px; } .btn-p:hover { background: var(--primary-hover); }
+        .btn-g { background: var(--google); margin-top: 5px; } .btn-g:hover { background: #3367d6; }
+        .btn-s { background: #64748b; margin-bottom: 10px; } .btn-s:hover { background: #475569; }
+        .btn-d { background: var(--danger); margin-bottom: 30px; } .btn-d:hover { background: var(--danger-hover); }
+        .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+        .btn-nav { background: var(--accent); } .btn-nav:hover { background: var(--accent-hover); }
+        .btn-wa { background: var(--wa); } .btn-wa:hover { background: #1da851; }
+        .btn-del-sm { background: #fff; color: var(--danger); border: 1px solid var(--danger); } .btn-del-sm:hover { background: #fef2f2; }
+        #auto-list { position: absolute; background: #fff; border: 1px solid #e5e7eb; border-top: none; max-height: 220px; overflow-y: auto; z-index: 999; display: none; width: calc(100% - 28px); margin-top: -15px; border-radius: 0 0 8px 8px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); left: 14px; }
+        .auto-item { padding: 12px 14px; border-bottom: 1px solid #f3f4f6; cursor: pointer; font-size: 0.9rem; line-height: 1.4; }
+        .auto-item:last-child { border-bottom: none; }
+        .auto-item:hover { background: #eff6ff; }
+        .visit-item { border-left: 4px solid var(--accent); padding-left: 15px; background: #f9fafb; padding-top: 15px; padding-bottom: 15px; padding-right: 15px; border-radius: 0 8px 8px 0; }
+        .visit-item b { font-size: 1.05rem; color: var(--text-main); }
+        .visit-item small { color: var(--primary); font-weight: 500; display: block; margin-top: 4px; }
+        .note { display: flex; gap: 8px; margin-top: 12px; } .note input { margin: 0; padding: 10px; background: #fff; } .note button { width: 90px; margin: 0; background: #9ca3af; }
+        .mrk { font-size: 26px; text-shadow: 1px 2px 4px rgba(0,0,0,0.4); } 
+        .lbl { background: #fff; padding: 3px 6px; border: 1px solid var(--primary); border-radius: 4px; font-size: 11px; font-weight: 600; position: absolute; top: 28px; left: -10px; white-space: nowrap; color: #1f2937; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+    <div class="hdr">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+            <circle cx="12" cy="10" r="3"></circle>
+        </svg>
+        <h1>Audit Visit System</h1>
+    </div>
+
+    <div class="wrap">
+        <div class="card" style="padding: 6px;"><div id="map"></div></div>
+        
+        <div class="card">
+            <b class="form-title">Tandai Lokasi Nasabah</b>
+            <input type="text" id="nama" placeholder="Nama Nasabah (Cth: Bpk. Rusni)">
+            <input type="tel" id="wa" placeholder="No. WhatsApp (Opsional)">
+            
+            <div style="position: relative;">
+                <input type="text" id="lok" autocomplete="off" placeholder="Ketik nama patokan atau paste koordinat GPS...">
+                <div id="auto-list"></div>
+            </div>
+            
+            <button class="btn-g" onclick="bukaGMaps()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                Cari di Google Maps App
+            </button>
+            <button class="btn-p" id="btnSubmit" onclick="simpan()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                Simpan & Tandai Peta
+            </button>
+        </div>
+
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #f3f4f6; padding-bottom: 10px; margin-bottom: 15px;">
+                <b class="form-title" style="border: none; margin: 0; padding: 0;">Daftar Rute (<span id="tot">0</span>)</b>
+            </div>
+            <div id="list" style="display: flex; flex-direction: column; gap: 15px;"></div>
+        </div>
+
+        <button class="btn-s" onclick="saveSemua()">💾 Simpan Semua Catatan</button>
+        <button class="btn-d" onclick="resetAll()">🗑️ Selesai Audit (Hapus Cache)</button>
+    </div>
+
+    <script>
+        let map = L.map('map').setView([-6.2, 106.8], 10);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {attribution:'© CARTO'}).addTo(map);
+        let dataV=[], idC=1, selArc=null, tm;
+        const KEY = 'AuditVisitDB_Premium';
+        
+        window.onload = () => muat();
+
+        // [DIPERBAIKI 100%]: Menggunakan URL Resmi Pencarian Google Maps
+        function bukaGMaps() {
+            let q = document.getElementById('lok').value.trim();
+            if(!q) return alert("Ketik patokan lokasi terlebih dahulu di kotak!");
+            let gmapsURL = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q);
+            window.location.href = gmapsURL; // Menggunakan location.href agar bisa menembus pemblokir pop-up jika ada
+        }
+
+        document.getElementById('lok').oninput = function() {
+            clearTimeout(tm); selArc = null; let q = this.value;
+            let lst = document.getElementById('auto-list');
+            if(q.length<3 || /-?\d+\.\d+/.test(q)){ lst.style.display='none'; return; }
+            tm = setTimeout(async () => {
+                try {
+                    let arcQuery = "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/suggest?text=" + encodeURIComponent(q) + "&countryCode=IDN&maxSuggestions=4&f=json";
+                    let r = await fetch(arcQuery);
+                    let d = await r.json();
+                    lst.innerHTML = '';
+                    if(!d.suggestions || d.suggestions.length===0) return;
+                    d.suggestions.forEach(i => {
+                        let div = document.createElement('div'); div.className='auto-item';
+                        let spl = i.text.indexOf(',');
+                        let nm = spl !== -1 ? i.text.substring(0, spl) : i.text;
+                        let dt = spl !== -1 ? i.text.substring(spl+1) : "";
+                        div.innerHTML = "<strong>" + nm + "</strong><br><small style='color:#6b7280'>" + dt + "</small>";
+                        div.onclick = () => { document.getElementById('lok').value=i.text; selArc=i; lst.style.display='none'; }
+                        lst.appendChild(div);
+                    });
+                    lst.style.display = 'block';
+                } catch(e) {}
+            }, 300);
+        };
+
+        document.addEventListener('click', (e) => {
+            if(e.target.id !== 'lok' && e.target.id !== 'auto-list') document.getElementById('auto-list').style.display='none';
+        });
+
+        async function simpan() {
+            let n=document.getElementById('nama').value.trim(), w=document.getElementById('wa').value.trim(), l=document.getElementById('lok').value.trim();
+            if(!n||!l) return alert("Harap isi Nama dan Lokasi.");
+            let btn = document.getElementById('btnSubmit'); 
+            let originalText = btn.innerHTML;
+            btn.innerHTML = "⏳ Memproses..."; btn.disabled=true;
+            
+            let lat, lng, akurasi;
+            let koor = l.match(/-?\d{1,3}\.\d+[\s,]+-?\d{1,3}\.\d+/);
+            if(koor) {
+                let s=koor[0].split(','); lat=parseFloat(s[0].trim()); lng=parseFloat(s[1].trim()); akurasi="Akurat (Koordinat Manual)";
+            } else {
+                try {
+                    let url = selArc ? "magicKey=" + selArc.magicKey : "SingleLine=" + encodeURIComponent(l) + "&countryCode=IDN&maxLocations=1";
+                    let arcFind = "https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?" + url + "&f=json";
+                    let r = await fetch(arcFind);
+                    let d = await r.json();
+                    if(d.candidates && d.candidates.length > 0) {
+                        lat=d.candidates[0].location.y; lng=d.candidates[0].location.x; akurasi=d.candidates[0].address;
+                    } else {
+                        btn.innerHTML=originalText; btn.disabled=false;
+                        return alert("Gagal menemukan titik. Klik tombol 'Cari di Google Maps App', lalu paste koordinatnya ke sini.");
+                    }
+                } catch(e) {
+                    btn.innerHTML=originalText; btn.disabled=false;
+                    return alert("Koneksi gagal.");
+                }
+            }
+            
+            let pinHTML = "<div class='mrk'>📍</div><div class='lbl'>" + n + "</div>";
+            let m = L.marker([lat,lng], {icon:L.divIcon({className:'x',html:pinHTML,iconSize:[30,30],iconAnchor:[15,30]})}).addTo(map);
+            
+            // [DIPERBAIKI 100%]: Link klik marker ke Google Maps
+            m.on('click', () => {
+                window.open("https://www.google.com/maps/search/?api=1&query=" + lat + "," + lng, "_blank");
+            });
+
+            dataV.push({id:idC++, n:n, w:w, lat:lat, lng:lng, c:"", a:akurasi, m:m});
+            map.flyTo([lat,lng], 15, {animate:true, duration:1.5});
+            
+            document.getElementById('nama').value=''; document.getElementById('wa').value=''; document.getElementById('lok').value=''; selArc=null;
+            render(); saveL();
+            btn.innerHTML=originalText; btn.disabled=false;
+        }
+
+        function render() {
+            let d = document.getElementById('list'); d.innerHTML='';
+            document.getElementById('tot').innerText = dataV.length;
+            dataV.forEach((i, idx) => {
+                let w = i.w ? i.w.replace(/\D/g,'') : '';
+                if(w.startsWith('0')) w = '62' + w.substring(1);
+                
+                let waBtn = w ? "<button class='btn-wa' onclick=\"window.open('https://wa.me/" + w + "')\">💬 WA</button>" : "<div style='display:none'></div>";
+                let gridClass = w ? "grid" : "grid style='grid-template-columns:1fr 1fr'";
+                
+                // [DIPERBAIKI 100%]: Tombol Navigasi menggunakan URL Direction resmi dari Google
+                let ruteBtnURL = "https://www.google.com/maps/dir/?api=1&destination=" + i.lat + "," + i.lng;
+
+                d.innerHTML += `
+                <div class="visit-item">
+                    <b>${idx+1}. ${i.n}</b>
+                    <small>📍 ${i.a}</small>
+                    <div class="${gridClass}">
+                        <button class="btn-nav" onclick="window.open('${ruteBtnURL}', '_blank')">🗺️ Rute</button>
+                        ${waBtn}
+                        <button class="btn-del-sm" onclick="hapus(${i.id})">🗑️ Hapus</button>
+                    </div>
+                    <div class="note">
+                        <input id="c-${i.id}" value="${i.c}" placeholder="Ketik hasil visit...">
+                        <button onclick="saveC(${i.id}, this)">Simpan</button>
+                    </div>
+                </div>`;
+            });
+        }
+
+        function saveC(id, b) {
+            let idx = dataV.findIndex(x=>x.id==id);
+            if(idx>-1) { 
+                dataV[idx].c = document.getElementById("c-"+id).value; 
+                b.style.background="#10b981"; b.style.color="#fff"; b.innerText="Tersimpan"; 
+                setTimeout(()=>{b.style.background="#9ca3af"; b.innerText="Simpan"}, 1500); 
+                saveL(); 
+            }
+        }
+
+        function hapus(id) {
+            if(!confirm("Hapus nasabah ini?")) return;
+            let idx = dataV.findIndex(x=>x.id==id);
+            if(idx>-1) { map.removeLayer(dataV[idx].m); dataV.splice(idx,1); render(); saveL(); }
+        }
+
+        function saveSemua() {
+            dataV.forEach(i => { let c=document.getElementById("c-"+i.id); if(c) i.c=c.value; });
+            saveL(); alert("Data Nasabah & Catatan berhasil disimpan ke perangkat!");
+        }
+
+        function resetAll() {
+            if(!confirm("PERINGATAN: Semua data nasabah hari ini akan dihapus permanen. Lanjutkan?")) return;
+            dataV.forEach(i=>map.removeLayer(i.m)); dataV=[]; localStorage.removeItem(KEY); render();
+        }
+
+        function saveL() {
+            localStorage.setItem(KEY, JSON.stringify(dataV.map(i=>({id:i.id, n:i.n, w:i.w, lat:i.lat, lng:i.lng, c:i.c, a:i.a}))));
+        }
+
+        function muat() {
+            let sv = localStorage.getItem(KEY);
+            if(sv) {
+                let p = JSON.parse(sv); let b = [];
+                p.forEach(i => {
+                    let pinHTML = "<div class='mrk'>📍</div><div class='lbl'>" + i.n + "</div>";
+                    let m = L.marker([i.lat,i.lng], {icon:L.divIcon({className:'x',html:pinHTML,iconSize:[30,30],iconAnchor:[15,30]})}).addTo(map);
+                    
+                    // [DIPERBAIKI 100%]: Link saat marker diklik
+                    m.on('click', () => {
+                        window.open("https://www.google.com/maps/search/?api=1&query=" + i.lat + "," + i.lng, "_blank");
+                    });
+
+                    dataV.push({id:i.id, n:i.n, w:i.w, lat:i.lat, lng:i.lng, c:i.c||"", a:i.a||"Titik Peta", m:m}); 
+                    b.push([i.lat,i.lng]);
+                    if(i.id>=idC) idC=i.id+1;
+                });
+                render(); if(b.length) map.fitBounds(b);
+            }
+        }
+    </script>
+</body>
+</html>
